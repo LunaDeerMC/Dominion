@@ -16,5 +16,6 @@ include(
     "versions:v1_21_11",
     "versions:v26",
     "versions:v26_2",
-    "versions:v26_3"
+    "versions:v26_3",
+    "versions:v26_4"
 )

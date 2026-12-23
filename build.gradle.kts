@@ -115,6 +115,7 @@ dependencies {
     implementation(project(path = ":versions:v26", configuration = "shadowRuntimeElements"))
     implementation(project(path = ":versions:v26_2", configuration = "shadowRuntimeElements"))
     implementation(project(path = ":versions:v26_3", configuration = "shadowRuntimeElements"))
+    implementation(project(path = ":versions:v26_4", configuration = "shadowRuntimeElements"))
 }
 
 // Reobfuscate all subproject JARs that have paperweight reobfJar task
@@ -157,7 +158,7 @@ hangarPublish {
             register(Platforms.PAPER) {
                 jar.set(tasks.shadowJar.flatMap { it.archiveFile })
                 println("ShadowJar: ${tasks.shadowJar.flatMap { it.archiveFile }}")
-                platformVersions.set(listOf("1.20.1-1.20.6", "1.21.x", "26.1.2-26.3"))
+                platformVersions.set(listOf("1.20.1-1.20.6", "1.21.x", "26.1.2-26.4.1"))
             }
         }
     }
