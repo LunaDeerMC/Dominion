@@ -45,6 +45,19 @@ public class BorderRenderUtil {
     /** Default particles per unit edge block when config value is invalid. */
     private static final double DEFAULT_PER_EDGE_BLOCK = 4.0;
 
+    /**
+     * Extra blocks added on top of the cuboid space diagonal when deriving the client-side
+     * display view range. Covers players standing just outside the border or below/above it.
+     */
+    private static final double VIEW_RANGE_MARGIN = 32.0D;
+
+    /**
+     * Minecraft renders a Display entity while it is within {@code view_range * 64} blocks of the
+     * camera ({@code Display#shouldRenderAtSqrDistance}). The default {@code view_range} is 1.0
+     * (64 blocks), measured from the entity position, which is the cuboid's min corner here.
+     */
+    private static final double VIEW_RANGE_BLOCKS = 64.0D;
+
     public static final Color DEFAULT_GLOW_COLOR = Color.fromRGB(0, 180, 255);
 
     // ==================== Area Border (for creating/editing dominions) ====================
@@ -78,6 +91,11 @@ public class BorderRenderUtil {
         float sizeX = x2 - x1, sizeY = y2 - y1, sizeZ = z2 - z1;
         if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) return;
 
+        // The display is anchored at the min corner; cuboids that span a large vertical or
+        // horizontal distance (e.g. auto-include-vertical claims covering the full world height)
+        // would otherwise be culled by the client's default 64 block display view range.
+        float viewRange = requiredViewRange(sizeX, sizeY, sizeZ);
+
         Material borderMaterial;
         try {
             borderMaterial = Material.valueOf(Configuration.borderDisplay.borderBlockMaterial.toUpperCase());
@@ -89,22 +107,37 @@ public class BorderRenderUtil {
         HoloItem border = HoloManager.instance().create(holoName, anchor);
 
         border.addBlockDisplay("face_bottom", borderMaterial)
-                .offset(0, 0, 0).scale(sizeX, WALL_THICKNESS, sizeZ).brightness(15, 15);
+                .offset(0, 0, 0).scale(sizeX, WALL_THICKNESS, sizeZ).brightness(15, 15).viewRange(viewRange);
         border.addBlockDisplay("face_top", borderMaterial)
-                .offset(0, sizeY - WALL_THICKNESS, 0).scale(sizeX, WALL_THICKNESS, sizeZ).brightness(15, 15);
+                .offset(0, sizeY - WALL_THICKNESS, 0).scale(sizeX, WALL_THICKNESS, sizeZ).brightness(15, 15).viewRange(viewRange);
         border.addBlockDisplay("face_north", borderMaterial)
-                .offset(0, 0, 0).scale(sizeX, sizeY, WALL_THICKNESS).brightness(15, 15);
+                .offset(0, 0, 0).scale(sizeX, sizeY, WALL_THICKNESS).brightness(15, 15).viewRange(viewRange);
         border.addBlockDisplay("face_south", borderMaterial)
-                .offset(0, 0, sizeZ - WALL_THICKNESS).scale(sizeX, sizeY, WALL_THICKNESS).brightness(15, 15);
+                .offset(0, 0, sizeZ - WALL_THICKNESS).scale(sizeX, sizeY, WALL_THICKNESS).brightness(15, 15).viewRange(viewRange);
         border.addBlockDisplay("face_west", borderMaterial)
-                .offset(0, 0, 0).scale(WALL_THICKNESS, sizeY, sizeZ).brightness(15, 15);
+                .offset(0, 0, 0).scale(WALL_THICKNESS, sizeY, sizeZ).brightness(15, 15).viewRange(viewRange);
         border.addBlockDisplay("face_east", borderMaterial)
-                .offset(sizeX - WALL_THICKNESS, 0, 0).scale(WALL_THICKNESS, sizeY, sizeZ).brightness(15, 15);
+                .offset(sizeX - WALL_THICKNESS, 0, 0).scale(WALL_THICKNESS, sizeY, sizeZ).brightness(15, 15).viewRange(viewRange);
 
         border.show(player);
         Scheduler.runTaskLater(() -> {
             if (HoloManager.instance().exists(holoName)) HoloManager.instance().remove(holoName);
         }, DISPLAY_DURATION_TICKS);
+    }
+
+    /**
+     * Computes the {@code view_range} metadata value required so the client does not cull the
+     * area border display before the player reaches the farthest corner of the cuboid.
+     *
+     * @param sizeX cuboid size along X, in blocks
+     * @param sizeY cuboid size along Y, in blocks
+     * @param sizeZ cuboid size along Z, in blocks
+     * @return view range multiplier, never below the vanilla default of 1.0
+     */
+    static float requiredViewRange(double sizeX, double sizeY, double sizeZ) {
+        double diagonal = Math.sqrt(sizeX * sizeX + sizeY * sizeY + sizeZ * sizeZ);
+        double required = (diagonal + VIEW_RANGE_MARGIN) / VIEW_RANGE_BLOCKS;
+        return (float) Math.max(1.0D, Math.ceil(required));
     }
 
     // ==================== Crossing Effect (for player crossing border) ====================
